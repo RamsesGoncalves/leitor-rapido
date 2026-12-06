@@ -44,6 +44,15 @@ CASES = [
     ("atlas", "Which desert festival was held?", None),
 ]
 
+# Extra negative cases deliberately share one or more lexical terms with evidence,
+# but ask for a relation/property that the synthetic PDFs never state.
+COINCIDENT_NEGATIVES = [
+    ("atlas", "What is the price of the observatory?"),
+    ("atlas", "What is the launch city?"),
+    ("atlas", "What is the mineral budget?"),
+    ("atlas", "What is the laboratory temperature?"),
+]
+
 DOCUMENTS = {
     "atlas": [
         "Atlas report. Project code: AT-204. Lunar vehicle: Lince. Signal frequency: 18 MHz. Recorded temperature: 21 degrees.",
@@ -175,6 +184,31 @@ def main() -> int:
             failures.append({"case": idx, "holdout": is_holdout, "doc": doc, "question": question, "expected_page": expected_page, "status": status, "actual": answer})
         rows.append({"case": idx, "holdout": is_holdout, "expected_page": expected_page, "ok": ok, "ms": round(elapsed, 2)})
 
+    overlap_false_positives = []
+    overlap_latencies = []
+    for doc, question in COINCIDENT_NEGATIVES:
+        status, answer, elapsed = request(f"{base}/documents/{doc_ids[doc]}/ask", {"question": question})
+        overlap_latencies.append(elapsed)
+        latencies.append(elapsed)
+        correct_abstention = status == 200 and answer.get("found") is False and answer.get("answer") == ABSTAIN and answer.get("citation") is None
+        if not correct_abstention:
+            overlap_false_positives.append({"doc": doc, "question": question, "status": status, "actual": answer})
+
+    split_counts = {}
+    for split, predicate in (("development", lambda row: not row["holdout"]), ("holdout", lambda row: row["holdout"])):
+        split_rows = [row for row in rows if predicate(row)]
+        answerable = [row for row in split_rows if row["expected_page"] is not None]
+        unanswerable = [row for row in split_rows if row["expected_page"] is None]
+        correct_pages = sum(row["ok"] for row in answerable)
+        correct_abstentions = sum(row["ok"] for row in unanswerable)
+        split_counts[split] = {
+            "answerable_correct": correct_pages,
+            "answerable_denominator": len(answerable),
+            "unanswerable_correct_abstentions": correct_abstentions,
+            "unanswerable_denominator": len(unanswerable),
+            "false_positives": len(unanswerable) - correct_abstentions,
+        }
+
     # Cross-document leakage challenge: terms unique to Atlas must not resolve in Bruma.
     status, switched, switch_ms = request(f"{base}/documents/{doc_ids['bruma']}/ask", {"question": "What is the lunar vehicle Lince?"})
     latencies.append(switch_ms)
@@ -185,16 +219,26 @@ def main() -> int:
     # Blank/image-only PDF must produce the literal abstention.
     status, blank, blank_ms = request(f"{base}/documents/{blank_id}/ask", {"question": "Qual é o código impresso?"})
     latencies.append(blank_ms)
-    blank_ok = status == 200 and blank.get("found") is False and blank.get("answer") == ABSTAIN and blank.get("citation") is None
+    blank_payload = blank
+    if status != 200 and isinstance(blank.get("error"), str):
+        try:
+            blank_payload = json.loads(blank["error"])
+        except json.JSONDecodeError:
+            pass
+    blank_detail = blank_payload.get("detail")
+    blank_code = blank_detail.get("code") if isinstance(blank_detail, dict) else blank_detail
+    blank_ok = status == 422 and blank_code == "pdf_without_text"
     if not blank_ok:
         failures.append({"case": "pdf-sem-texto", "status": status, "actual": blank})
 
     report = {
         "endpoint": base + "/documents/{document_id}/ask",
         "sample": "development + holdout" if args.final else "development only",
-        "counts": {"cases_run": len(selected), "answerable_denominator": page_n, "abstention_denominator": abstain_n, "page_correct": page_hits, "abstentions_correct": abstain_hits},
-        "metrics": {"page_accuracy": page_hits / page_n if page_n else None, "abstention_accuracy": abstain_hits / abstain_n if abstain_n else None, "latency_ms_p50": round(statistics.median(latencies), 2), "latency_ms_p95": round(percentile(latencies, .95), 2), "latency_denominator_including_challenges": len(latencies)},
+        "counts": {"cases_run": len(selected), "answerable_denominator": page_n, "abstention_denominator": abstain_n, "page_correct": page_hits, "abstentions_correct": abstain_hits, "coincident_negative_denominator": len(COINCIDENT_NEGATIVES)},
+        "split_counts": split_counts,
+        "metrics": {"page_accuracy": page_hits / page_n if page_n else None, "abstention_accuracy": abstain_hits / abstain_n if abstain_n else None, "abstention_false_positives": abstain_n - abstain_hits, "abstention_false_positive_denominator": abstain_n, "coincident_negative_false_positives": len(overlap_false_positives), "coincident_negative_false_positive_denominator": len(COINCIDENT_NEGATIVES), "latency_ms_p50": round(statistics.median(latencies), 2), "latency_ms_p95": round(percentile(latencies, .95), 2), "latency_denominator_including_challenges": len(latencies)},
         "checks": {"document_switch_no_leakage": switch_ok, "textless_pdf_abstains": blank_ok},
+        "coincident_negative_failures": overlap_false_positives,
         "failures": failures,
         "case_results": rows,
         "semantic_comparison": "pendente: não há baseline semântico local no escopo; implementação disponível é lexical.",
@@ -202,7 +246,7 @@ def main() -> int:
     output = ROOT / "report.json"
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 1 if failures else 0
+    return 1 if failures or overlap_false_positives else 0
 
 
 if __name__ == "__main__":

@@ -1,0 +1,19 @@
+{
+  "synthetic_upload_and_question": true,
+  "summary_prompts": [
+    {"question": "sobre oq é o documento?", "answer": "Bruma report.", "page": 1},
+    {"question": "qual o assunto do documento?", "answer": "Bruma report.", "page": 1}
+  ],
+  "citation_clicked": true,
+  "viewer_page_after_click": "Página atual: 1 / 3",
+  "switch_to_other_pdf_cleared_old_answer": true,
+  "reader_player_play_pause": true,
+  "overlapping_negative_abstained": true,
+  "error_messages": {
+    "pdf_without_text": "distinct message verified",
+    "unsupported_format": "distinct message verified",
+    "extraction_failed": "distinct message verified",
+    "service_unavailable": "Serviço indisponível. Tente novamente em instantes."
+  },
+  "data": "synthetic PDFs only"
+}

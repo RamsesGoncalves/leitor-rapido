@@ -15,6 +15,12 @@ type AskResponse = {
   citation: { page: number; excerpt: string } | null;
 };
 const NO_EVIDENCE = "não encontrei evidência no documento";
+const ASK_ERROR_MESSAGES: Record<string, string> = {
+  pdf_without_text: "Este PDF não tem texto legível para responder à pergunta.",
+  unsupported_format: "Este formato de arquivo não é compatível com perguntas.",
+  extraction_failed: "Não foi possível ler o conteúdo deste documento.",
+  document_not_found: "Este documento não está mais disponível. Selecione-o novamente.",
+};
 
 // Define a URL base da API. Se não houver VITE_API_BASE, usa o host atual com porta 8000.
 const DEFAULT_API_BASE = `http://${window.location.hostname}:8000`;
@@ -149,12 +155,19 @@ export function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: question.trim() }),
       });
-      if (!response.ok) throw new Error("Não foi possível responder à pergunta.");
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null) as { detail?: string | { code?: string } } | null;
+        const code = typeof payload?.detail === "string" ? payload.detail : payload?.detail?.code;
+        if (code && ASK_ERROR_MESSAGES[code]) throw new Error(ASK_ERROR_MESSAGES[code]);
+        throw new Error("Não foi possível responder à pergunta.");
+      }
       const result: AskResponse = await response.json();
       if (documentId === requestedDocumentId) setAskResult(result);
     } catch (error) {
       if (documentId === requestedDocumentId) {
-        setAskError(error instanceof Error ? error.message : "Falha ao consultar o documento.");
+        setAskError(error instanceof TypeError
+          ? "Serviço indisponível. Tente novamente em instantes."
+          : error instanceof Error ? error.message : "Não foi possível responder à pergunta.");
       }
     } finally {
       setAsking(false);
@@ -349,7 +362,7 @@ export function App() {
                   id="document-question"
                   value={question}
                   onChange={(event) => setQuestion(event.target.value)}
-                  placeholder="Faça uma pergunta sobre o documento"
+                  placeholder="Ex.: sobre oq é o documento?"
                   disabled={!documentId || asking}
                   className="min-w-0 flex-1 rounded-md bg-zinc-800 px-3 py-2 text-zinc-100 ring-1 ring-zinc-700 focus:outline-none focus:ring-2"
                 />

@@ -26,13 +26,25 @@ app = FastAPI(title="Leitor Rápido PDF API", version="0.1.0")
 
 _ABSTENTION = "não encontrei evidência no documento"
 _WORD_RE = re.compile(r"[\w]+", re.UNICODE)
-_STOPWORDS = {"a", "ao", "aos", "as", "com", "como", "da", "das", "de", "do", "dos", "e", "em", "entre", "é", "foi", "na", "nas", "no", "nos", "o", "os", "ou", "para", "por", "que", "se", "sem", "um", "uma"}
+_STOPWORDS = {
+    "a", "ao", "aos", "as", "at", "be", "been", "by", "com", "como", "da", "das", "de", "do", "dos",
+    "e", "em", "entre", "é", "foi", "from", "has", "have", "how", "identify", "in", "is", "it", "me",
+    "many", "na", "nas", "name", "no", "nos", "o", "of", "on", "or", "os", "ou", "para", "por", "que",
+    "participate", "se", "sem", "seen", "tell", "the", "this", "that", "to", "um", "uma", "was", "were", "what", "when",
+    "where", "which", "who", "why", "with",
+}
 
 
 def _terms(text: str) -> set[str]:
     normalized = unicodedata.normalize("NFKD", text.casefold())
     normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
-    return {term for term in _WORD_RE.findall(normalized) if len(term) > 1 and term not in _STOPWORDS}
+    terms = set()
+    for term in _WORD_RE.findall(normalized):
+        if len(term) > 4 and term.endswith("s") and not term.endswith(("ss", "us", "is")):
+            term = term[:-1]
+        if len(term) > 1 and term not in _STOPWORDS:
+            terms.add(term)
+    return terms
 
 
 def _find_evidence(question: str, pages: list[str]) -> tuple[int, str] | None:
@@ -45,13 +57,66 @@ def _find_evidence(question: str, pages: list[str]) -> tuple[int, str] | None:
             sentence = " ".join(sentence.split())
             sentence_terms = _terms(sentence)
             overlap = len(query_terms & sentence_terms)
-            if overlap:
+            # One coincident word is weak evidence (e.g. "launch city" vs
+            # "launch window"). Require support for more than half of the
+            # content terms, while allowing precise one-term queries.
+            if overlap / len(query_terms) > 0.5:
                 candidate = (overlap, -page_number, sentence)
                 if best is None or candidate[:2] > best[:2]:
                     best = candidate
     if best is None:
         return None
     return -best[1], best[2][:500]
+
+
+def _is_summary_intent(question: str) -> bool:
+    normalized = " ".join(_terms(question))
+    # Detecta as formas comuns, incluindo "oq", após normalização de acentos.
+    return any(phrase in question.casefold() for phrase in (
+        "sobre oq é o documento", "sobre o que é o documento",
+        "qual o assunto do documento", "qual é o assunto do documento",
+    )) or ("documento" in _terms(question) and bool(_terms(question) & {"assunto", "resumo", "sobre"}))
+
+
+def _http_error(status_code: int, code: str) -> HTTPException:
+    return HTTPException(status_code=status_code, detail=code)
+
+
+def _safe_upload_path(document_id: str, file_path: str | None) -> Path | None:
+    if not file_path:
+        return None
+    try:
+        candidate = Path(file_path).resolve(strict=True)
+        root = UPLOADS_DIR.resolve(strict=True)
+        candidate.relative_to(root)
+    except (OSError, ValueError):
+        return None
+    if candidate.stem != document_id or not candidate.is_file():
+        return None
+    return candidate
+
+
+def _rehydrate_document(document_id: str) -> dict | None:
+    """Carrega apenas o metadado e arquivo associados ao ID solicitado."""
+    meta = get_document_meta(document_id)
+    if not meta:
+        return None
+    safe_path = _safe_upload_path(document_id, meta.get("file_path"))
+    entry = {"status": meta.get("status", "processing"), "file_path": str(safe_path) if safe_path else None,
+             "page_count": meta.get("page_count", 0), "words": []}
+    cached = load_tokens_cache(document_id)
+    if cached is not None:
+        entry.update(tokens=cached.get("tokens", []), token_pages=cached.get("pages", []),
+                     token_weights=cached.get("weights", []), page_count=cached.get("page_count", entry["page_count"]))
+    if entry["status"] == "completed" and safe_path is not None and safe_path.suffix.lower() == ".pdf":
+        try:
+            # Reprocessa o PDF vinculado ao mesmo ID para reconstruir words e texto por página.
+            process_pdf(document_id, str(safe_path))
+            return db.get(document_id)
+        except Exception:
+            pass
+    db[document_id] = entry
+    return entry
 
 # CORS para permitir acesso local e via IP de rede
 app.add_middleware(
@@ -80,19 +145,35 @@ def ask_document(document_id: str, payload: DocumentAskRequest):
     """Busca lexicalmente somente no PDF identificado e já enviado ao serviço."""
     entry = db.get(document_id)
     if entry is None:
-        raise HTTPException(status_code=404, detail="Documento não encontrado ou não processado nesta sessão")
+        entry = _rehydrate_document(document_id)
+    if entry is None:
+        raise _http_error(404, "document_not_found")
     if entry.get("status") != "completed":
-        raise HTTPException(status_code=422, detail="Documento ainda não processado")
-    file_path = entry.get("file_path")
-    if not file_path or Path(file_path).suffix.lower() != ".pdf":
-        raise HTTPException(status_code=422, detail="Perguntas estão disponíveis somente para PDFs")
+        raise _http_error(422, "document_not_found")
+    meta = get_document_meta(document_id)
+    file_path = entry.get("file_path") or (meta or {}).get("file_path")
+    safe_path = _safe_upload_path(document_id, file_path)
+    if safe_path is None:
+        raise _http_error(404, "document_not_found")
+    if safe_path.suffix.lower() != ".pdf":
+        raise _http_error(415, "unsupported_format")
     try:
         pages = entry.get("page_texts")
         if pages is None:
-            pages = extract_pages(file_path)
+            pages = extract_pages(str(safe_path))
             entry["page_texts"] = pages
     except Exception:
-        raise HTTPException(status_code=422, detail="Não foi possível extrair texto do PDF")
+        raise _http_error(422, "extraction_failed")
+    if not any(text.strip() for text in pages):
+        raise _http_error(422, "pdf_without_text")
+    if _is_summary_intent(payload.question):
+        first = next(((n, text) for n, text in enumerate(pages, start=1) if text.strip()), None)
+        if first is None:
+            return DocumentAskResponse(document_id=document_id, found=False, answer=_ABSTENTION, citation=None)
+        page, text = first
+        sentences = [" ".join(s.split()) for s in re.split(r"(?<=[.!?])\s+|\n+", text.strip()) if s.strip()]
+        excerpt = (sentences[0] if sentences else " ".join(text.split()))[:500]
+        return DocumentAskResponse(document_id=document_id, found=True, answer=excerpt, citation={"page": page, "excerpt": excerpt})
     evidence = _find_evidence(payload.question, pages)
     if evidence is None:
         return DocumentAskResponse(document_id=document_id, found=False, answer=_ABSTENTION, citation=None)
@@ -169,25 +250,8 @@ def get_document_status(document_id: str):
 @app.get("/documents/{document_id}/words", response_model=DocumentWords)
 def get_document_words(document_id: str):
     if document_id not in db:
-        cached = load_tokens_cache(document_id)
-        if cached is not None:
-            db[document_id] = {
-                "status": "completed",
-                "words": [],
-                "tokens": cached.get("tokens", []),
-                "token_pages": cached.get("pages", []),
-                "token_weights": cached.get("weights", []),
-                "page_count": cached.get("page_count", 0),
-            }
-        else:
-            # tenta reprocessar do disco
-            meta = get_document_meta(document_id)
-            if not meta or not meta.get("file_path") or not os.path.exists(meta["file_path"]):
-                raise HTTPException(status_code=404, detail="Documento não encontrado")
-            try:
-                process_pdf(document_id, meta["file_path"])  # repopula memória
-            except Exception:
-                raise HTTPException(status_code=422, detail="Falha ao carregar documento")
+        if _rehydrate_document(document_id) is None:
+            raise HTTPException(status_code=404, detail="Documento não encontrado")
     entry = db[document_id]
     status = entry.get("status", "processing")
     if status != "completed":
@@ -199,25 +263,8 @@ def get_document_words(document_id: str):
 @app.get("/documents/{document_id}/tokens", response_model=DocumentTokens)
 def get_document_tokens(document_id: str):
     if document_id not in db:
-        cached = load_tokens_cache(document_id)
-        if cached is not None:
-            db[document_id] = {
-                "status": "completed",
-                "words": [],
-                "tokens": cached.get("tokens", []),
-                "token_pages": cached.get("pages", []),
-                "token_weights": cached.get("weights", []),
-                "page_count": cached.get("page_count", 0),
-            }
-        else:
-            # tenta reprocessar do disco
-            meta = get_document_meta(document_id)
-            if not meta or not meta.get("file_path") or not os.path.exists(meta["file_path"]):
-                raise HTTPException(status_code=404, detail="Documento não encontrado")
-            try:
-                process_pdf(document_id, meta["file_path"])  # repopula memória
-            except Exception:
-                raise HTTPException(status_code=422, detail="Falha ao carregar documento")
+        if _rehydrate_document(document_id) is None:
+            raise HTTPException(status_code=404, detail="Documento não encontrado")
     entry = db[document_id]
     status = entry.get("status", "processing")
     if status != "completed":
