@@ -24,6 +24,12 @@ def _extract_words_with_pages_pdf(file_path: str) -> Tuple[List[str], List[int],
     return words, pages, page_count
 
 
+def extract_pages(file_path: str) -> List[str]:
+    """Retorna texto extraível por página; páginas sem camada textual ficam vazias."""
+    with pdfplumber.open(file_path) as pdf:
+        return [page.extract_text() or "" for page in pdf.pages]
+
+
 def _extract_words_with_pages_txt(file_path: str) -> Tuple[List[str], List[int], int]:
     with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
         text = f.read()
@@ -81,12 +87,16 @@ def process_pdf(document_id: str, file_path: str) -> None:
     """
     suffix = Path(file_path).suffix.lower()
     if suffix == ".pdf":
+        page_texts = extract_pages(file_path)
         words, pages, page_count = _extract_words_with_pages_pdf(file_path)
     elif suffix == ".txt":
+        page_texts = []
         words, pages, page_count = _extract_words_with_pages_txt(file_path)
     elif suffix == ".md":
+        page_texts = []
         words, pages, page_count = _extract_words_with_pages_md(file_path)
     elif suffix == ".epub":
+        page_texts = []
         words, pages, page_count = _extract_words_with_pages_epub(file_path)
     else:
         raise ValueError("Formato de arquivo não suportado")
@@ -107,6 +117,7 @@ def process_pdf(document_id: str, file_path: str) -> None:
         "page_count": page_count,
         "token_weights": token_weights,
         "file_path": file_path,
+        "page_texts": page_texts,
     }
     # Mantemos o arquivo para visualização posterior via endpoint
     try:

@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import List
+from typing import List, Optional
 
 
 class DocumentStatus(BaseModel):
@@ -21,5 +21,21 @@ class DocumentTokens(BaseModel):
     pages: List[int]
     page_count: int
     weights: List[int]
+
+
+class DocumentAskRequest(BaseModel):
+    question: str
+
+
+class Citation(BaseModel):
+    page: int
+    excerpt: str
+
+
+class DocumentAskResponse(BaseModel):
+    document_id: str
+    found: bool
+    answer: str
+    citation: Optional[Citation] = None
 
 

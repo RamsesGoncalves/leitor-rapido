@@ -9,9 +9,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi import status
 
-from .models import DocumentStatus, DocumentUploadResponse, DocumentWords, DocumentTokens
+from .models import DocumentStatus, DocumentUploadResponse, DocumentWords, DocumentTokens, DocumentAskRequest, DocumentAskResponse
 from .storage import db, init_db, insert_document_record, list_documents, update_document_after_processing, get_document_meta, update_last_read_page, delete_document_record, load_tokens_cache, update_progress
 from .processing import process_pdf
+from .processing import extract_pages
+import re
+import unicodedata
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -20,6 +23,35 @@ UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 app = FastAPI(title="Leitor Rápido PDF API", version="0.1.0")
+
+_ABSTENTION = "não encontrei evidência no documento"
+_WORD_RE = re.compile(r"[\w]+", re.UNICODE)
+_STOPWORDS = {"a", "ao", "aos", "as", "com", "como", "da", "das", "de", "do", "dos", "e", "em", "entre", "é", "foi", "na", "nas", "no", "nos", "o", "os", "ou", "para", "por", "que", "se", "sem", "um", "uma"}
+
+
+def _terms(text: str) -> set[str]:
+    normalized = unicodedata.normalize("NFKD", text.casefold())
+    normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
+    return {term for term in _WORD_RE.findall(normalized) if len(term) > 1 and term not in _STOPWORDS}
+
+
+def _find_evidence(question: str, pages: list[str]) -> tuple[int, str] | None:
+    query_terms = _terms(question)
+    if not query_terms:
+        return None
+    best: tuple[int, int, str] | None = None
+    for page_number, text in enumerate(pages, start=1):
+        for sentence in re.split(r"(?<=[.!?])\s+|\\n+", text.strip()):
+            sentence = " ".join(sentence.split())
+            sentence_terms = _terms(sentence)
+            overlap = len(query_terms & sentence_terms)
+            if overlap:
+                candidate = (overlap, -page_number, sentence)
+                if best is None or candidate[:2] > best[:2]:
+                    best = candidate
+    if best is None:
+        return None
+    return -best[1], best[2][:500]
 
 # CORS para permitir acesso local e via IP de rede
 app.add_middleware(
@@ -41,6 +73,36 @@ app.add_middleware(
 @app.get("/health")
 def health() -> JSONResponse:
     return JSONResponse({"status": "ok"})
+
+
+@app.post("/documents/{document_id}/ask", response_model=DocumentAskResponse)
+def ask_document(document_id: str, payload: DocumentAskRequest):
+    """Busca lexicalmente somente no PDF identificado e já enviado ao serviço."""
+    entry = db.get(document_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Documento não encontrado ou não processado nesta sessão")
+    if entry.get("status") != "completed":
+        raise HTTPException(status_code=422, detail="Documento ainda não processado")
+    file_path = entry.get("file_path")
+    if not file_path or Path(file_path).suffix.lower() != ".pdf":
+        raise HTTPException(status_code=422, detail="Perguntas estão disponíveis somente para PDFs")
+    try:
+        pages = entry.get("page_texts")
+        if pages is None:
+            pages = extract_pages(file_path)
+            entry["page_texts"] = pages
+    except Exception:
+        raise HTTPException(status_code=422, detail="Não foi possível extrair texto do PDF")
+    evidence = _find_evidence(payload.question, pages)
+    if evidence is None:
+        return DocumentAskResponse(document_id=document_id, found=False, answer=_ABSTENTION, citation=None)
+    page, excerpt = evidence
+    return DocumentAskResponse(
+        document_id=document_id,
+        found=True,
+        answer=excerpt,
+        citation={"page": page, "excerpt": excerpt},
+    )
 
 
 @app.on_event("startup")

@@ -8,6 +8,13 @@ import { Toast } from "./components/Toast";
 
 type UploadResponse = { document_id: string; status: string };
 type StatusResponse = { status: string; word_count: number };
+type AskResponse = {
+  document_id: string;
+  found: boolean;
+  answer: string;
+  citation: { page: number; excerpt: string } | null;
+};
+const NO_EVIDENCE = "não encontrei evidência no documento";
 
 // Define a URL base da API. Se não houver VITE_API_BASE, usa o host atual com porta 8000.
 const DEFAULT_API_BASE = `http://${window.location.hostname}:8000`;
@@ -34,6 +41,11 @@ export function App() {
   const [currentMime, setCurrentMime] = useState<string | null>(null);
   const [lastTokenIndex, setLastTokenIndex] = useState<number>(0);
   const [startPageDirty, setStartPageDirty] = useState<boolean>(false);
+  const [askMode, setAskMode] = useState<boolean>(false);
+  const [question, setQuestion] = useState<string>("");
+  const [askResult, setAskResult] = useState<AskResponse | null>(null);
+  const [askError, setAskError] = useState<string | null>(null);
+  const [asking, setAsking] = useState<boolean>(false);
 
   // Intervalo por palavra em ms
   // Duração base por palavra em ms
@@ -111,6 +123,9 @@ export function App() {
     if (!res.ok) throw new Error("Falha ao enviar PDF");
     const data: UploadResponse = await res.json();
     setDocumentId(data.document_id);
+    setAskResult(null);
+    setAskError(null);
+    setQuestion("");
     setStatus({ status: data.status, word_count: 0 });
     setCurrentMime(file.type || null);
     setWords([]);
@@ -119,6 +134,31 @@ export function App() {
     setStartPage(1);
     setLastReadPage(1);
     setSuppressProgressSync(false);
+  };
+
+  const askDocument = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!documentId || !question.trim()) return;
+    const requestedDocumentId = documentId;
+    setAsking(true);
+    setAskResult(null);
+    setAskError(null);
+    try {
+      const response = await fetch(`${API_BASE}/documents/${requestedDocumentId}/ask`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: question.trim() }),
+      });
+      if (!response.ok) throw new Error("Não foi possível responder à pergunta.");
+      const result: AskResponse = await response.json();
+      if (documentId === requestedDocumentId) setAskResult(result);
+    } catch (error) {
+      if (documentId === requestedDocumentId) {
+        setAskError(error instanceof Error ? error.message : "Falha ao consultar o documento.");
+      }
+    } finally {
+      setAsking(false);
+    }
   };
 
   // Polling do status e fetch das palavras
@@ -237,6 +277,8 @@ export function App() {
             activeId={documentId}
             onSelect={(doc) => {
               setDocumentId(doc.id);
+              setAskResult(null);
+              setAskError(null);
               setStartPage(Math.max(1, (doc as any).last_read_page || 1));
               setCurrentMime((doc as any).mime_type ?? null);
               setLastTokenIndex((doc as any).last_token_index ?? 0);
@@ -244,6 +286,8 @@ export function App() {
             onDeleted={(docId) => {
               if (documentId === docId) {
                 setDocumentId(null);
+                setAskResult(null);
+                setAskError(null);
                 setStatus(null);
                 setWords([]);
                 setDisplayTokens([]);
@@ -280,6 +324,64 @@ export function App() {
               </div>
             )}
           </div>
+        </MagicCard>
+
+        <MagicCard className="p-6">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h2 className="font-semibold">Perguntas sobre o documento</h2>
+              <p className="text-sm text-zinc-400">Modo opcional; a leitura rápida continua disponível.</p>
+            </div>
+            <label className="flex items-center gap-2 text-sm text-zinc-300">
+              <input type="checkbox" checked={askMode} onChange={(event) => {
+                setAskMode(event.target.checked);
+                setAskResult(null);
+                setAskError(null);
+              }} />
+              Ativar perguntas
+            </label>
+          </div>
+          {askMode && (
+            <div className="mt-4">
+              <form onSubmit={askDocument} className="flex flex-col gap-3 sm:flex-row">
+                <label htmlFor="document-question" className="sr-only">Pergunta sobre o documento</label>
+                <input
+                  id="document-question"
+                  value={question}
+                  onChange={(event) => setQuestion(event.target.value)}
+                  placeholder="Faça uma pergunta sobre o documento"
+                  disabled={!documentId || asking}
+                  className="min-w-0 flex-1 rounded-md bg-zinc-800 px-3 py-2 text-zinc-100 ring-1 ring-zinc-700 focus:outline-none focus:ring-2"
+                />
+                <ShinyButton type="submit" disabled={!documentId || !question.trim() || asking}>
+                  {asking ? "Consultando…" : "Perguntar"}
+                </ShinyButton>
+              </form>
+              {!documentId && <p className="mt-2 text-sm text-zinc-500">Carregue ou selecione um documento para perguntar.</p>}
+              {askError && <p role="alert" className="mt-3 text-sm text-red-300">{askError}</p>}
+              {askResult && askResult.document_id === documentId && (
+                askResult.found && askResult.citation ? (
+                  <div className="mt-4 rounded-md bg-zinc-900 p-4 text-sm text-zinc-200">
+                    <p>{askResult.answer}</p>
+                    <a
+                      href="#document-viewer"
+                      onClick={() => {
+                        setStartPage(askResult.citation!.page);
+                        setStartPageDirty(true);
+                        setLastTokenIndex(0);
+                        setCurrentIndex(tokenPages.findIndex((page) => page >= askResult.citation!.page));
+                      }}
+                      className="mt-3 block text-cyan-300 underline hover:text-cyan-200"
+                    >
+                      Página {askResult.citation.page}: “{askResult.citation.excerpt}”
+                    </a>
+                  </div>
+                ) : (
+                  <p role="status" className="mt-4 rounded-md bg-zinc-900 p-4 text-sm text-zinc-300">{NO_EVIDENCE}</p>
+                )
+              )}
+            </div>
+          )}
         </MagicCard>
 
         <MagicCard className="p-6">
@@ -373,6 +475,7 @@ export function App() {
         </MagicCard>
 
         {documentId && (
+          <div id="document-viewer">
           <MagicCard className="p-2">
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm text-zinc-400">
               <div>Página atual: {tokenPages[currentIndex] ?? 1} / {pageCount || "?"}</div>
@@ -384,6 +487,7 @@ export function App() {
               page={tokenPages[currentIndex] ?? 1}
             />
           </MagicCard>
+          </div>
         )}
       </div>
         </div>
