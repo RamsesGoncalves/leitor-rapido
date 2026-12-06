@@ -5,6 +5,7 @@ import { countWordsInToken, endPunctuationMultiplier, complexityMultiplier } fro
 import { PDFOrTextViewer } from "./components/PDFOrTextViewer";
 import { Sidebar } from "./components/Sidebar";
 import { Toast } from "./components/Toast";
+import { isActiveAskRequest } from "./lib/askRequest.js";
 
 type UploadResponse = { document_id: string; status: string };
 type StatusResponse = { status: string; word_count: number };
@@ -20,6 +21,10 @@ const ASK_ERROR_MESSAGES: Record<string, string> = {
   unsupported_format: "Este formato de arquivo não é compatível com perguntas.",
   extraction_failed: "Não foi possível ler o conteúdo deste documento.",
   document_not_found: "Este documento não está mais disponível. Selecione-o novamente.",
+};
+
+type AskRequestState = {
+  controller: AbortController;
 };
 
 // Define a URL base da API. Se não houver VITE_API_BASE, usa o host atual com porta 8000.
@@ -52,6 +57,13 @@ export function App() {
   const [askResult, setAskResult] = useState<AskResponse | null>(null);
   const [askError, setAskError] = useState<string | null>(null);
   const [asking, setAsking] = useState<boolean>(false);
+  const askRequestRef = useRef<AskRequestState | null>(null);
+
+  const invalidateAskRequest = useCallback(() => {
+    askRequestRef.current?.controller.abort();
+    askRequestRef.current = null;
+    setAsking(false);
+  }, []);
 
   // Intervalo por palavra em ms
   // Duração base por palavra em ms
@@ -128,6 +140,7 @@ export function App() {
     const res = await fetch(`${API_BASE}/documents`, { method: "POST", body: form });
     if (!res.ok) throw new Error("Falha ao enviar PDF");
     const data: UploadResponse = await res.json();
+    invalidateAskRequest();
     setDocumentId(data.document_id);
     setAskResult(null);
     setAskError(null);
@@ -146,6 +159,11 @@ export function App() {
     event.preventDefault();
     if (!documentId || !question.trim()) return;
     const requestedDocumentId = documentId;
+    askRequestRef.current?.controller.abort();
+    const request: AskRequestState = {
+      controller: new AbortController(),
+    };
+    askRequestRef.current = request;
     setAsking(true);
     setAskResult(null);
     setAskError(null);
@@ -154,25 +172,35 @@ export function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: question.trim() }),
+        signal: request.controller.signal,
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null) as { detail?: string | { code?: string } } | null;
         const code = typeof payload?.detail === "string" ? payload.detail : payload?.detail?.code;
         if (code && ASK_ERROR_MESSAGES[code]) throw new Error(ASK_ERROR_MESSAGES[code]);
-        throw new Error("Não foi possível responder à pergunta.");
+        throw new Error("Não foi possível concluir a busca neste documento.");
       }
       const result: AskResponse = await response.json();
-      if (documentId === requestedDocumentId) setAskResult(result);
+      if (isActiveAskRequest(askRequestRef.current, request) && documentId === requestedDocumentId) {
+        setAskResult(result);
+      }
     } catch (error) {
-      if (documentId === requestedDocumentId) {
+      if (isActiveAskRequest(askRequestRef.current, request) && documentId === requestedDocumentId) {
         setAskError(error instanceof TypeError
           ? "Serviço indisponível. Tente novamente em instantes."
-          : error instanceof Error ? error.message : "Não foi possível responder à pergunta.");
+          : error instanceof Error ? error.message : "Não foi possível concluir a busca neste documento.");
       }
     } finally {
-      setAsking(false);
+      if (askRequestRef.current === request) {
+        askRequestRef.current = null;
+        setAsking(false);
+      }
     }
   };
+
+  useEffect(() => () => {
+    askRequestRef.current?.controller.abort();
+  }, []);
 
   // Polling do status e fetch das palavras
   useEffect(() => {
@@ -289,6 +317,7 @@ export function App() {
             apiBase={API_BASE}
             activeId={documentId}
             onSelect={(doc) => {
+              invalidateAskRequest();
               setDocumentId(doc.id);
               setAskResult(null);
               setAskError(null);
@@ -298,6 +327,7 @@ export function App() {
             }}
             onDeleted={(docId) => {
               if (documentId === docId) {
+                invalidateAskRequest();
                 setDocumentId(null);
                 setAskResult(null);
                 setAskError(null);
@@ -342,11 +372,12 @@ export function App() {
         <MagicCard className="p-6">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <h2 className="font-semibold">Perguntas sobre o documento</h2>
-              <p className="text-sm text-zinc-400">Modo opcional; a leitura rápida continua disponível.</p>
+              <h2 className="font-semibold">Buscar no PDF</h2>
+              <p className="text-sm text-zinc-400">Busca palavras no texto e mostra trechos com a página. Ex.: “energia solar” ou “ciclo da água”.</p>
             </div>
             <label className="flex items-center gap-2 text-sm text-zinc-300">
               <input type="checkbox" checked={askMode} onChange={(event) => {
+                if (!event.target.checked) invalidateAskRequest();
                 setAskMode(event.target.checked);
                 setAskResult(null);
                 setAskError(null);
@@ -357,20 +388,20 @@ export function App() {
           {askMode && (
             <div className="mt-4">
               <form onSubmit={askDocument} className="flex flex-col gap-3 sm:flex-row">
-                <label htmlFor="document-question" className="sr-only">Pergunta sobre o documento</label>
+                <label htmlFor="document-question" className="sr-only">Palavras para buscar no PDF</label>
                 <input
                   id="document-question"
                   value={question}
                   onChange={(event) => setQuestion(event.target.value)}
-                  placeholder="Ex.: sobre oq é o documento?"
+                  placeholder="Digite palavras para buscar, ex.: energia solar"
                   disabled={!documentId || asking}
                   className="min-w-0 flex-1 rounded-md bg-zinc-800 px-3 py-2 text-zinc-100 ring-1 ring-zinc-700 focus:outline-none focus:ring-2"
                 />
                 <ShinyButton type="submit" disabled={!documentId || !question.trim() || asking}>
-                  {asking ? "Consultando…" : "Perguntar"}
+                  {asking ? "Buscando…" : "Buscar"}
                 </ShinyButton>
               </form>
-              {!documentId && <p className="mt-2 text-sm text-zinc-500">Carregue ou selecione um documento para perguntar.</p>}
+              {!documentId && <p className="mt-2 text-sm text-zinc-500">Carregue ou selecione um documento para buscar.</p>}
               {askError && <p role="alert" className="mt-3 text-sm text-red-300">{askError}</p>}
               {askResult && askResult.document_id === documentId && (
                 askResult.found && askResult.citation ? (

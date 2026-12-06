@@ -1,22 +1,19 @@
-# QA sintético do endpoint de perguntas
+# QA sintético do Leitor Rápido
 
-Requer Python 3.10+ e as dependências do projeto. Execute na raiz do piloto com a API local ativa:
+Instale as dependências Python declaradas e execute a regressão do restart com o Python ativo no ambiente. O runner não depende de caminho de venv específico do Mac:
 
 ```sh
-python -m venv qa/.venv
-qa/.venv/bin/pip install -r requirements.txt
-qa/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
-# em outro terminal
-qa/.venv/bin/python qa/eval.py
-qa/.venv/bin/python qa/eval.py --final
+python -m pip install -r requirements.txt
+python qa/restart_regression.py
+node web/test-ask-race.mjs
+npm --prefix web ci
+npm --prefix web run build
 ```
 
-O runner gera `atlas.pdf`, `bruma.pdf`, `mosaico.pdf` e `sem_texto.pdf` (PDFs artificiais com texto ou sem camada textual), faz upload apenas desses arquivos e grava `report.json`. Os casos 1–20 são desenvolvimento (16 respondíveis e 4 sem evidência). Os quatro casos 21–24 são holdouts sem evidência e só entram com `--final`; não use seus resultados para ajuste. A execução final soma 16 casos respondíveis e 8 sem evidência. `report.json` é sobrescrito a cada execução. Latência é medida localmente no cliente, incluindo HTTP, em milissegundos; p95 usa interpolação linear. Não há limpeza automática dos uploads da API, que grava os arquivos no diretório de uploads e registra documentos no armazenamento local.
+`restart_regression.py` copia apenas o código de `app/` para um diretório temporário, gera PDFs sintéticos em memória, escolhe uma porta localhost livre e cria SQLite, cache e uploads dentro da cópia. Confirma dois reinícios reais: upload → restart → GET `/words` → pergunta factual/citação; e segundo restart → `/ask` antes de `/words`. Também verifica as duas formas de pedir assunto em português, isolamento por documento, PDF sem texto, formato incompatível e falha de extração após corromper um PDF sintético. O runner encerra o servidor e remove a cópia temporária mesmo em caso de falha. Resultados são JSON no stdout; nenhum PDF ou relatório fica no checkout.
 
-O script compara somente o baseline lexical implementado. Comparação semântica pendente: não há segunda implementação local de embeddings/semântica no escopo, e chamadas externas estão vedadas.
+`web/test-ask-race.mjs` exercita A→B com resposta de A atrasada após B e C→D com erro atrasado. Inspecione também o fluxo manual no navegador depois de iniciar a API com dados sintéticos: título “Buscar no PDF”, ajuda que descreve busca de palavras/trechos sem alegar entendimento semântico, link de citação abrindo a página correta, troca de documento limpando a resposta, mensagens de erro classificadas e controles do leitor. Não use a demo nem dados persistidos do projeto.
 
-## Regressão de restart e UI
+Para a inspeção ponta a ponta da UI, execute `python qa/ui_smoke_server.py`, abra a URL que ele imprime e siga a lista de verificações. Ele pré-carrega somente PDFs sintéticos numa cópia temporária; um deles é corrompido após processamento e o backend reinicia antes de servir a página para provocar falha de extração reproduzível. Pressione Ctrl-C ao terminar; API/Vite, PDFs, SQLite, cache e uploads são encerrados e removidos.
 
-Com o venv pronto, execute `qa/.venv314/bin/python3.14 qa/regression.py`. O runner cria uma cópia descartável de `app/` e `web/` em `qa/disposable-regression-*`, com diretórios de dados/cache/uploads novos. Faz upload somente das fixtures sintéticas, executa dois reinícios reais do backend, roda a matriz 16 respondíveis/8 sem evidência e inicia API/Vite em portas livres locais. As dependências web são ligadas por symlink somente para leitura; o cache Vite fica dentro da cópia descartável. Os resultados de API ficam em `regression-report.json`; o processo termina deixando os dois serviços ativos para inspeção no navegador e imprime URL/portas e PIDs.
-
-No navegador privado, confirme upload sintético, pergunta, resposta/citação, clique na citação e página indicada; selecione outro PDF e confirme que resposta/citação antigas desaparecem; use `Reproduzir` e confirme que o controle vira `Pausar`. Verifique as mensagens de erro para PDF sem texto, formato não compatível, extração falha e serviço indisponível. Registre o resultado manual em `browser-e2e.json`. Encerre apenas os PIDs listados em `regression-report.json` quando acabar; não toque em serviços de fora da cópia descartável. Os casos 21–24 são holdout de abstenção e só são reportados, nunca usados para ajuste.
+O `eval.py` e os relatórios/PDFs que já existiam em `qa/` pertencem à rodada anterior e não fazem parte do runner portátil desta rodada; não os use para reproduzir os checks novos porque esse runner legado grava fixtures e relatórios em `qa/` e requer API em execução.
