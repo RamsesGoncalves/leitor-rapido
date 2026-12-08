@@ -1,0 +1,80 @@
+%PDF-1.4
+%synthetic-fixture
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 359 >>
+stream
+BT
+/F1 11 Tf
+50 748 Td
+15 TL
+(CEDAR BICYCLE WORKSHOP - SYNTHETIC SERVICE SHEET) Tj
+T*
+(Workshop ID: CEDAR-22.) Tj
+T*
+(Standard tire pressure for road bikes: 72 psi.) Tj
+T*
+(Brake cable inspection interval: every 45 days.) Tj
+T*
+(Repair stand model: Lift-2.) Tj
+T*
+(Mechanic shift starts at 08:00.) Tj
+T*
+(Flat tire service includes tube inspection.) Tj
+T*
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 346 >>
+stream
+BT
+/F1 11 Tf
+50 748 Td
+15 TL
+(CEDAR BICYCLE WORKSHOP - SYNTHETIC SERVICE SHEET) Tj
+T*
+(Parts delivery day: Tuesday.) Tj
+T*
+(Chain lubricant brand: Pine-9.) Tj
+T*
+(Inventory count for spare tubes: 18 units.) Tj
+T*
+(Wheel truing fee: 12 credits.) Tj
+T*
+(Workshop opens to visitors at 09:30.) Tj
+T*
+(Brake-pad replacement threshold: 2 mm.) Tj
+T*
+ET
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000028 00000 n 
+0000000077 00000 n 
+0000000140 00000 n 
+0000000210 00000 n 
+0000000336 00000 n 
+0000000745 00000 n 
+0000000871 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+1267
+%%EOF

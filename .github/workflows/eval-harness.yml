@@ -1,0 +1,71 @@
+name: Offline PDF search eval harness
+
+on:
+  pull_request:
+  push:
+    branches: [feat/eval-harness]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            app/main.py
+            app/processing.py
+            qa/eval_harness
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Create runner-local environment and install pinned dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/eval-venv"
+          "$RUNNER_TEMP/eval-venv/bin/python" -m pip install -r qa/eval_harness/requirements.txt
+      - name: Confirm runner-local Python
+        run: |
+          "$RUNNER_TEMP/eval-venv/bin/python" -m pip --version
+      - name: Run isolated synthetic harness tests
+        run: |
+          "$RUNNER_TEMP/eval-venv/bin/python" -m pytest -q qa/eval_harness/tests
+        env:
+          PIP_NO_INDEX: '1'
+      - name: Generate comparison reports in temporary storage
+        shell: bash
+        run: |
+          set +e
+          "$RUNNER_TEMP/eval-venv/bin/python" -m qa.eval_harness --candidate both --rounds 2 --output "$RUNNER_TEMP/eval-harness"
+          status=$?
+          set -e
+          if [ "$status" -gt 1 ]; then
+            echo "Harness infrastructure failure: $status"
+            exit "$status"
+          fi
+          "$RUNNER_TEMP/eval-venv/bin/python" - "$RUNNER_TEMP/eval-harness/report.json" "$status" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              report = json.load(stream)
+          status = int(sys.argv[2])
+          assert status in (0, 1)
+          assert status == report["gates"]["baseline_exit_code"]
+          assert report["functional_outputs_stable"] is True
+          assert report["gates"]["negative_control_proven"] is True
+          assert report["gates"]["degraded_exit_code"] == 1
+          assert report["candidates"]["baseline"]["metrics"]["errors"] == 0
+          assert report["candidates"]["degraded"]["metrics"]["errors"] == 0
+          print("Harness report valid; baseline quality exit:", report["gates"]["baseline_exit_code"])
+          PY
+        env:
+          PIP_NO_INDEX: '1'
+      - name: Clean runner temporary files
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/eval-harness" "$RUNNER_TEMP/eval-venv"

@@ -1,0 +1,176 @@
+{
+  "corpus_id": "synthetic-pdf-eval-v1",
+  "version": "1.0.0",
+  "provenance": "synthetic questions over synthetic PDFs; no user data",
+  "case_count": 24,
+  "cases": [
+    {
+      "id": "A-LIT-01",
+      "document_id": "alba",
+      "pdf": "pdfs/alba.pdf",
+      "question": "How many storage tanks does site ALBA-17 have?",
+      "stratum": "answer_literal"
+    },
+    {
+      "id": "A-PAR-01",
+      "document_id": "alba",
+      "pdf": "pdfs/alba.pdf",
+      "question": "How frequently do staff turn the compost?",
+      "stratum": "answer_paraphrase"
+    },
+    {
+      "id": "A-OVL-01",
+      "document_id": "alba",
+      "pdf": "pdfs/alba.pdf",
+      "question": "What moisture target is specified for the compost?",
+      "stratum": "answer_lexical_overlap_supported"
+    },
+    {
+      "id": "A-LIT-02",
+      "document_id": "alba",
+      "pdf": "pdfs/alba.pdf",
+      "question": "At what time does the seedling greenhouse open?",
+      "stratum": "answer_literal"
+    },
+    {
+      "id": "A-PAR-02",
+      "document_id": "alba",
+      "pdf": "pdfs/alba.pdf",
+      "question": "What is the total volume the rainwater tanks can hold?",
+      "stratum": "answer_paraphrase"
+    },
+    {
+      "id": "A-OVL-02",
+      "document_id": "alba",
+      "pdf": "pdfs/alba.pdf",
+      "question": "Which model identifies the pump in the water system?",
+      "stratum": "answer_lexical_overlap_supported"
+    },
+    {
+      "id": "A-NEG-REL-01",
+      "document_id": "alba",
+      "pdf": "pdfs/alba.pdf",
+      "question": "Which vegetable variety is planted in the seedling beds?",
+      "stratum": "negative_related_topic"
+    },
+    {
+      "id": "A-NEG-LEX-01",
+      "document_id": "alba",
+      "pdf": "pdfs/alba.pdf",
+      "question": "How many days between Aqua-7 pump inspections?",
+      "stratum": "negative_lexical_overlap"
+    },
+    {
+      "id": "B-LIT-01",
+      "document_id": "brisa",
+      "pdf": "pdfs/brisa.pdf",
+      "question": "What is the telescope model?",
+      "stratum": "answer_literal"
+    },
+    {
+      "id": "B-PAR-01",
+      "document_id": "brisa",
+      "pdf": "pdfs/brisa.pdf",
+      "question": "How wide is the telescope primary mirror?",
+      "stratum": "answer_paraphrase"
+    },
+    {
+      "id": "B-OVL-01",
+      "document_id": "brisa",
+      "pdf": "pdfs/brisa.pdf",
+      "question": "How long will the station stay powered by its backup battery?",
+      "stratum": "answer_lexical_overlap_supported"
+    },
+    {
+      "id": "B-LIT-02",
+      "document_id": "brisa",
+      "pdf": "pdfs/brisa.pdf",
+      "question": "What is the humidity sensor reading?",
+      "stratum": "answer_literal"
+    },
+    {
+      "id": "B-PAR-02",
+      "document_id": "brisa",
+      "pdf": "pdfs/brisa.pdf",
+      "question": "At what point in the day is calibration done?",
+      "stratum": "answer_paraphrase"
+    },
+    {
+      "id": "B-NEG-REL-01",
+      "document_id": "brisa",
+      "pdf": "pdfs/brisa.pdf",
+      "question": "Which constellation is scheduled after Vega?",
+      "stratum": "negative_related_topic"
+    },
+    {
+      "id": "B-NEG-LEX-01",
+      "document_id": "brisa",
+      "pdf": "pdfs/brisa.pdf",
+      "question": "How many hours of battery runtime are guaranteed in freezing weather?",
+      "stratum": "negative_lexical_overlap"
+    },
+    {
+      "id": "B-NEG-REL-02",
+      "document_id": "brisa",
+      "pdf": "pdfs/brisa.pdf",
+      "question": "What is the annual maintenance cost for the North Ridge observatory?",
+      "stratum": "negative_related_topic"
+    },
+    {
+      "id": "C-LIT-01",
+      "document_id": "cedar",
+      "pdf": "pdfs/cedar.pdf",
+      "question": "How many spare tubes are in inventory?",
+      "stratum": "answer_literal"
+    },
+    {
+      "id": "C-PAR-01",
+      "document_id": "cedar",
+      "pdf": "pdfs/cedar.pdf",
+      "question": "What air pressure should road bike tires use?",
+      "stratum": "answer_paraphrase"
+    },
+    {
+      "id": "C-OVL-01",
+      "document_id": "cedar",
+      "pdf": "pdfs/cedar.pdf",
+      "question": "Which brand is used for the chain lubricant?",
+      "stratum": "answer_lexical_overlap_supported"
+    },
+    {
+      "id": "C-LIT-02",
+      "document_id": "cedar",
+      "pdf": "pdfs/cedar.pdf",
+      "question": "What does wheel truing cost?",
+      "stratum": "answer_literal"
+    },
+    {
+      "id": "C-PAR-02",
+      "document_id": "cedar",
+      "pdf": "pdfs/cedar.pdf",
+      "question": "How often should brake cables be checked?",
+      "stratum": "answer_paraphrase"
+    },
+    {
+      "id": "C-NEG-REL-01",
+      "document_id": "cedar",
+      "pdf": "pdfs/cedar.pdf",
+      "question": "Which bicycle race team sponsors the workshop?",
+      "stratum": "negative_related_topic"
+    },
+    {
+      "id": "C-NEG-REL-02",
+      "document_id": "cedar",
+      "pdf": "pdfs/cedar.pdf",
+      "question": "What frame material is recommended for a commuter bicycle?",
+      "stratum": "negative_related_topic"
+    },
+    {
+      "id": "C-NEG-LEX-01",
+      "document_id": "cedar",
+      "pdf": "pdfs/cedar.pdf",
+      "question": "How many days after Tuesday does the Pine-9 delivery arrive?",
+      "stratum": "negative_lexical_overlap"
+    }
+  ]
+}

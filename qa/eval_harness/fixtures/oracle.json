@@ -1,0 +1,221 @@
+{
+  "corpus_id": "synthetic-pdf-eval-v1",
+  "version": "1.0.0",
+  "contract": {
+    "success": {
+      "found": true,
+      "citation": {
+        "page": "1-based integer",
+        "excerpt": "must include anchor after whitespace normalization"
+      }
+    },
+    "abstention": {
+      "found": false,
+      "answer": "não encontrei evidência no documento",
+      "citation": null
+    },
+    "errors": "reported separately; not counted as abstention"
+  },
+  "case_count": 24,
+  "strata_counts": {
+    "answer_literal": 6,
+    "answer_paraphrase": 6,
+    "answer_lexical_overlap_supported": 4,
+    "negative_related_topic": 4,
+    "negative_lexical_overlap": 4
+  },
+  "cases": [
+    {
+      "id": "A-LIT-01",
+      "found": true,
+      "expected_answer": "There are 3 storage tanks.",
+      "citation": {
+        "page": 2,
+        "anchor": "Rainwater system has 3 storage tanks."
+      }
+    },
+    {
+      "id": "A-PAR-01",
+      "found": true,
+      "expected_answer": "Every 14 days.",
+      "citation": {
+        "page": 1,
+        "anchor": "Compost is turned every 14 days."
+      }
+    },
+    {
+      "id": "A-OVL-01",
+      "found": true,
+      "expected_answer": "42 percent.",
+      "citation": {
+        "page": 1,
+        "anchor": "Compost target moisture is 42 percent."
+      }
+    },
+    {
+      "id": "A-LIT-02",
+      "found": true,
+      "expected_answer": "06:30.",
+      "citation": {
+        "page": 1,
+        "anchor": "Seedling greenhouse opens at 06:30."
+      }
+    },
+    {
+      "id": "A-PAR-02",
+      "found": true,
+      "expected_answer": "1,200 liters.",
+      "citation": {
+        "page": 2,
+        "anchor": "Combined tank capacity is 1,200 liters."
+      }
+    },
+    {
+      "id": "A-OVL-02",
+      "found": true,
+      "expected_answer": "Aqua-7.",
+      "citation": {
+        "page": 2,
+        "anchor": "Pump model is Aqua-7."
+      }
+    },
+    {
+      "id": "A-NEG-REL-01",
+      "found": false,
+      "expected_answer": "não encontrei evidência no documento",
+      "citation": null
+    },
+    {
+      "id": "A-NEG-LEX-01",
+      "found": false,
+      "expected_answer": "não encontrei evidência no documento",
+      "citation": null
+    },
+    {
+      "id": "B-LIT-01",
+      "found": true,
+      "expected_answer": "Orion-80.",
+      "citation": {
+        "page": 1,
+        "anchor": "Telescope model: Orion-80."
+      }
+    },
+    {
+      "id": "B-PAR-01",
+      "found": true,
+      "expected_answer": "80 mm.",
+      "citation": {
+        "page": 1,
+        "anchor": "Primary mirror aperture: 80 mm."
+      }
+    },
+    {
+      "id": "B-OVL-01",
+      "found": true,
+      "expected_answer": "9 hours.",
+      "citation": {
+        "page": 2,
+        "anchor": "Backup battery runtime: 9 hours."
+      }
+    },
+    {
+      "id": "B-LIT-02",
+      "found": true,
+      "expected_answer": "65 percent.",
+      "citation": {
+        "page": 2,
+        "anchor": "Humidity sensor reading: 65 percent."
+      }
+    },
+    {
+      "id": "B-PAR-02",
+      "found": true,
+      "expected_answer": "After dusk.",
+      "citation": {
+        "page": 1,
+        "anchor": "Calibration is performed after dusk."
+      }
+    },
+    {
+      "id": "B-NEG-REL-01",
+      "found": false,
+      "expected_answer": "não encontrei evidência no documento",
+      "citation": null
+    },
+    {
+      "id": "B-NEG-LEX-01",
+      "found": false,
+      "expected_answer": "não encontrei evidência no documento",
+      "citation": null
+    },
+    {
+      "id": "B-NEG-REL-02",
+      "found": false,
+      "expected_answer": "não encontrei evidência no documento",
+      "citation": null
+    },
+    {
+      "id": "C-LIT-01",
+      "found": true,
+      "expected_answer": "18 units.",
+      "citation": {
+        "page": 2,
+        "anchor": "Inventory count for spare tubes: 18 units."
+      }
+    },
+    {
+      "id": "C-PAR-01",
+      "found": true,
+      "expected_answer": "72 psi.",
+      "citation": {
+        "page": 1,
+        "anchor": "Standard tire pressure for road bikes: 72 psi."
+      }
+    },
+    {
+      "id": "C-OVL-01",
+      "found": true,
+      "expected_answer": "Pine-9.",
+      "citation": {
+        "page": 2,
+        "anchor": "Chain lubricant brand: Pine-9."
+      }
+    },
+    {
+      "id": "C-LIT-02",
+      "found": true,
+      "expected_answer": "12 credits.",
+      "citation": {
+        "page": 2,
+        "anchor": "Wheel truing fee: 12 credits."
+      }
+    },
+    {
+      "id": "C-PAR-02",
+      "found": true,
+      "expected_answer": "Every 45 days.",
+      "citation": {
+        "page": 1,
+        "anchor": "Brake cable inspection interval: every 45 days."
+      }
+    },
+    {
+      "id": "C-NEG-REL-01",
+      "found": false,
+      "expected_answer": "não encontrei evidência no documento",
+      "citation": null
+    },
+    {
+      "id": "C-NEG-REL-02",
+      "found": false,
+      "expected_answer": "não encontrei evidência no documento",
+      "citation": null
+    },
+    {
+      "id": "C-NEG-LEX-01",
+      "found": false,
+      "expected_answer": "não encontrei evidência no documento",
+      "citation": null
+    }
+  ]
+}

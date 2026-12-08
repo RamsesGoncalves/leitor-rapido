@@ -1,0 +1,82 @@
+%PDF-1.4
+%synthetic-fixture
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 318 >>
+stream
+BT
+/F1 11 Tf
+50 748 Td
+15 TL
+(ALBA COMMUNITY GARDEN - SYNTHETIC FIELD NOTES) Tj
+T*
+(Site ID: ALBA-17.) Tj
+T*
+(Coordinator: Lina Rocha.) Tj
+T*
+(Compost is turned every 14 days.) Tj
+T*
+(Compost target moisture is 42 percent.) Tj
+T*
+(Compost temperature check: 58 C.) Tj
+T*
+(Seedling greenhouse opens at 06:30.) Tj
+T*
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 385 >>
+stream
+BT
+/F1 11 Tf
+50 748 Td
+15 TL
+(ALBA COMMUNITY GARDEN - SYNTHETIC FIELD NOTES) Tj
+T*
+(Rainwater system has 3 storage tanks.) Tj
+T*
+(Combined tank capacity is 1,200 liters.) Tj
+T*
+(Pump inspection date: 2025-05-18.) Tj
+T*
+(Pump model is Aqua-7.) Tj
+T*
+(Distribution priority: seedling beds.) Tj
+T*
+(Watering rotation begins Monday.) Tj
+T*
+(Filter replacement interval: 60 days.) Tj
+T*
+ET
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000028 00000 n 
+0000000077 00000 n 
+0000000140 00000 n 
+0000000210 00000 n 
+0000000336 00000 n 
+0000000704 00000 n 
+0000000830 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+1265
+%%EOF
